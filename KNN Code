@@ -1,0 +1,96 @@
+import pandas as pd
+import numpy as np
+
+from sklearn.metrics import root_mean_squared_error as rmse
+
+#Finding all pairs of users that have watched the same movie at least once
+alike_users=[]
+shared_movies_rows=[]
+
+for u1 in range(1,len(umr_df)+1):
+  u1_movies=[]
+
+  for movies1 in umr_df.loc[u1, :].index:
+    if not np.isnan(umr_df.loc[u1][movies1]):
+      u1_movies.append(movies1)
+
+  for u2 in range (u1+1,len(umr_df)+1):
+    shared_movies=[]
+    u2_movies=[]
+
+    for movies2 in umr_df.loc[u2,:].index:
+      if not np.isnan(umr_df.loc[u2][movies2]):
+        u2_movies.append(movies2)
+
+    for m1 in u1_movies:
+      for m2 in u2_movies:
+        if m1==m2:
+          if (u1,u2) not in alike_users:
+           alike_users.append((u1,u2))
+
+          if m1 not in shared_movies:
+           shared_movies.append(m1)
+
+    if len(shared_movies)>0:
+      row=[u1,u2,shared_movies]
+      shared_movies_rows.append(row)
+
+shared_movies_df=pd.DataFrame(shared_movies_rows, columns=["Alike_User_ID1", "Alike_User_ID2", "Movie_ID"])
+
+#Calculating the RMSE for alike-user pairs
+
+RMSE=[]
+
+for i in range(0, len(shared_movies_df)):
+  ratings_1=[]
+  ratings_2=[]
+
+  for m5 in shared_movies_df.iloc[i]['Movie_ID']:
+    ratings_1.append(umr_df.loc[shared_movies_df.iloc[i,0]][m5])
+    ratings_2.append(umr_df.loc[shared_movies_df.iloc[i,1]][m5])
+
+  RMSE.append(rmse(ratings_1,ratings_2))
+
+shared_movies_df['RMSE']=RMSE
+print(shared_movies_df)
+
+#Calculating the similarity based on the RMSE
+Similarity=[]
+
+for j in range (0, len(shared_movies_df)):
+  Similarity.append(1-(shared_movies_df.iloc[j]['RMSE']))
+
+shared_movies_df['Similarity']=Similarity
+
+#Finding top 5 neighbors (including ties)
+
+import heapq
+
+nearest_neighbor_rows=[]
+
+for k in range(1,len(umr_df)+1):
+  nearest_neighbors=[]
+  neighbors=[]
+  n_row=[]
+  similarity_scores=[]
+  n_row=shared_movies_df.index[shared_movies_df['Alike_User_ID1'] == k].tolist()
+  n_row.extend(shared_movies_df.index[shared_movies_df['Alike_User_ID2'] == k].tolist())
+  for r in n_row:
+    if shared_movies_df.iloc[r][0]==k:
+      neighbors.append(shared_movies_df.iloc[r][1])
+      similarity_scores.append(shared_movies_df.iloc[r][4])
+
+    if shared_movies_df.iloc[r][1]==k:
+      neighbors.append(shared_movies_df.iloc[r][0])
+      similarity_scores.append(shared_movies_df.iloc[r][4])
+
+
+  for n in range(0, len(neighbors)):
+    if similarity_scores[n] in heapq.nlargest(5,similarity_scores):
+      nearest_neighbors.append(neighbors[n])
+
+
+  row=[k,nearest_neighbors]
+  nearest_neighbor_rows.append(row)
+
+Nearest_Neighbors=pd.DataFrame(nearest_neighbor_rows, columns=["user_id", "Nearest_Neighbors"])
