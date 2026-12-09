@@ -58,7 +58,7 @@ print(shared_movies_df)
 Similarity=[]
 
 for j in range (0, len(shared_movies_df)):
-  Similarity.append(1-(shared_movies_df.iloc[j]['RMSE']))
+  Similarity.append(1/(1+(shared_movies_df.iloc[j]['RMSE'])))
 
 shared_movies_df['Similarity']=Similarity
 
